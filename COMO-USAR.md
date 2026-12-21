@@ -43,7 +43,7 @@ A chave fica só no seu aparelho. Cada roteiro de 1 minuto usa algo como 800 a 1
 - **Como a voz lê:**
   - **Contínuo (padrão):** a voz lê o roteiro inteiro sem parar. Você começa a falar 1 ou 2 segundos depois dela e vai falando junto.
     - **Quanto você fala atrás da voz** faz o texto da tela trocar junto com você.
-    - **Respiro entre as frases** é a pausa curta entre uma frase e outra.
+    - A voz lê o roteiro inteiro de uma vez, com as pausas naturais da fala.
   - **Frase a frase:** a voz fala uma frase, para e espera você repetir.
 - No modo frase a frase, **Velocidade da voz** e **Tempo para você repetir:** aumente o tempo se a próxima frase começar antes de você terminar.
 - **Como avançar:** escolha entre automático (o app espera o tempo da frase) e toque na tela.

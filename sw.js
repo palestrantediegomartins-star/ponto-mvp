@@ -1,5 +1,5 @@
 // Guarda o app para abrir mesmo sem internet. Mude a versão a cada atualização.
-const V = "ponto-v11";
+const V = "ponto-v12";
 const ARQ = ["./", "index.html", "manifest.webmanifest", "icon.svg", "icon-180.png", "icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(V).then(c => c.addAll(ARQ)).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())));
