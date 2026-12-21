@@ -54,6 +54,8 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 #ponto{position:fixed;inset:0;background:#000;color:#fff;z-index:10;display:flex;flex-direction:column}
 #cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #cam.mirror{transform:scaleX(-1)}
+#guia{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border:2px dashed rgba(255,255,255,.75);border-radius:6px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.18)}
+.abas{display:flex;gap:8px;margin:8px 0}.abas .btn{flex:1}.abas .btn.on{background:var(--accent);color:#fff}
 .ov{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px)}
 .ovtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .pill{background:rgba(0,0,0,.55);border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px}
@@ -123,6 +125,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <!-- RESULTADO -->
 <section id="resultado" class="wrap hidden">
   <header class="top"><h1>Gravação pronta</h1></header>
+  <div class="abas hidden" id="abas"></div>
   <video id="playback" controls playsinline></video>
   <p class="hint" id="resInfo"></p>
   <div class="row">
@@ -137,6 +140,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
 <!-- PONTO -->
 <section id="ponto" class="hidden">
   <video id="cam" playsinline muted autoplay></video>
+  <div id="guia" class="hidden"></div>
   <div id="tapzone"></div>
   <div class="ov">
     <div class="ovtop">
@@ -154,6 +158,7 @@ input[type=range]{width:100%;accent-color:var(--accent)}
       <button class="cb" id="sairIni">Cancelar</button>
       <button class="cb" id="trocaCam">Trocar câmera</button>
       <button class="cb" id="txtIni">Texto: sim</button>
+      <button class="cb" id="fmtIni">Formato</button>
       <button class="cb" id="testeCam">Diagnóstico</button>
       <button class="cb go" id="comecar">Começar</button>
     </div>
@@ -204,6 +209,14 @@ input[type=range]{width:100%;accent-color:var(--accent)}
     <option value="auto">Padrão do iPhone</option>
     <option value="play-and-record">Tocar e gravar juntos (só com fone)</option>
   </select>
+  <label class="f" for="formato">Formato do vídeo</label>
+  <select id="formato">
+    <option value="original">Como a câmera vê (sem recorte)</option>
+    <option value="vertical">Vertical 9:16 (Reels, TikTok, Shorts)</option>
+    <option value="horizontal">Horizontal 16:9 (YouTube)</option>
+    <option value="ambos">Os dois: vertical e horizontal no mesmo take</option>
+  </select>
+  <p class="hint" style="margin:6px 0 0">Nos recortes, fique no centro. A linha tracejada na câmera mostra o outro formato. Com o celular deitado, o horizontal sai melhor; em pé, o vertical.</p>
   <label class="f"><input type="checkbox" id="mostrar"> Mostrar a frase na tela</label>
   <label class="f" for="tamanho">Tamanho das frases</label>
   <select id="tamanho">
@@ -242,7 +255,7 @@ const LS_R = "ponto.roteiros", LS_C = "ponto.cfg";
 
 /* ---------- dados ---------- */
 let roteiros = JSON.parse(localStorage.getItem(LS_R) || "[]");
-let cfg = Object.assign({voz:"", rate:1, pausa:1.2, modo:"auto", mostrar:true, tamanho:12, camera:"user", fluxo:"continuo", atraso:1.5, intervalo:0.4},
+let cfg = Object.assign({formato:"original", voz:"", rate:1, pausa:1.2, modo:"auto", mostrar:true, tamanho:12, camera:"user", fluxo:"continuo", atraso:1.5, intervalo:0.4},
                         JSON.parse(localStorage.getItem(LS_C) || "{}"));
 const salvarCfg = () => localStorage.setItem(LS_C, JSON.stringify(cfg));
 const salvarRoteiros = () => localStorage.setItem(LS_R, JSON.stringify(roteiros));
@@ -373,9 +386,10 @@ async function renderTomadas(){
   const box = $("#tomadas"); box.innerHTML = "";
   lista.forEach(t => {
     const d = document.createElement("div"); d.className = "card";
-    d.innerHTML = `<div class="row" style="justify-content:space-between"><span>${new Date(t.data).toLocaleString("pt-BR")} · ${fmtTempo(t.dur)}</span>
+    const grupo = lista.filter(o => t.grupo && o.grupo === t.grupo);
+    d.innerHTML = `<div class="row" style="justify-content:space-between"><span>${new Date(t.data).toLocaleString("pt-BR")} · ${fmtTempo(t.dur)}${t.formato && t.formato !== "original" ? " · " + NOMES_FMT[t.formato] : ""}</span>
       <span class="row"><button class="btn sec" data-a="ver">Ver</button><button class="btn sec" data-a="salvar">Salvar</button><button class="btn danger" data-a="del">Apagar</button></span></div>`;
-    d.querySelector('[data-a=ver]').onclick = () => verResultado(t);
+    d.querySelector('[data-a=ver]').onclick = () => verResultado(grupo.length > 1 ? grupo : t);
     d.querySelector('[data-a=salvar]').onclick = () => compartilhar(t);
     d.querySelector('[data-a=del]').onclick = async () => { if (confirm("Apagar esta gravação do aparelho?")) { await delTomada(t.id); renderTomadas(); } };
     box.appendChild(d);
@@ -468,7 +482,7 @@ function falarFrase(i){ return buffers && buffers[i] ? tocar(buffers[i]) : falar
 function syncCfgUI(){
   $("#rate").value = cfg.rate; $("#rateOut").textContent = cfg.rate.toFixed(2) + "×";
   $("#pausa").value = cfg.pausa; $("#pausaOut").textContent = cfg.pausa.toFixed(1) + "×";
-  $("#fluxo").value = cfg.fluxo;
+  $("#fluxo").value = cfg.fluxo; $("#formato").value = cfg.formato || "original";
   $("#atraso").value = cfg.atraso; $("#atrasoOut").textContent = cfg.atraso.toFixed(1) + " s";
   document.querySelectorAll(".soCont").forEach(e => e.classList.toggle("hidden", cfg.fluxo !== "continuo"));
   document.querySelectorAll(".soFrase").forEach(e => e.classList.toggle("hidden", cfg.fluxo === "continuo"));
@@ -479,6 +493,7 @@ $("#voz").onchange = e => { cfg.voz = e.target.value; salvarCfg(); };
 $("#rate").oninput = e => { cfg.rate = +e.target.value; salvarCfg(); syncCfgUI(); };
 $("#pausa").oninput = e => { cfg.pausa = +e.target.value; salvarCfg(); syncCfgUI(); };
 $("#modo").onchange = e => { cfg.modo = e.target.value; salvarCfg(); };
+$("#formato").onchange = e => { cfg.formato = e.target.value; salvarCfg(); mostrarGuia(); };
 $("#fluxo").onchange = e => { cfg.fluxo = e.target.value; salvarCfg(); syncCfgUI(); };
 $("#atraso").oninput = e => { cfg.atraso = +e.target.value; salvarCfg(); syncCfgUI(); };
 $("#sessao").onchange = e => { cfg.sessao = e.target.value; salvarCfg(); };
@@ -542,7 +557,7 @@ async function abrirPonto(camera){
   $("#conta").classList.add("hidden"); $("#frase").style.fontSize = ""; $("#frase").style.textAlign = ""; mostrarFrase();
   $("#ctrlsIni").classList.remove("hidden"); $("#ctrlsRun").classList.add("hidden");
   $("#pillRec").textContent = camera ? "Câmera pronta" : "Ensaio"; $("#pillRec").className = "pill";
-  $("#trocaCam").classList.toggle("hidden", !camera); $("#lensTip").classList.toggle("hidden", !camera);
+  $("#trocaCam").classList.toggle("hidden", !camera); $("#fmtIni").classList.toggle("hidden", !camera); mostrarGuia(); $("#lensTip").classList.toggle("hidden", !camera);
   mostrar("ponto"); buffers = null; brutos = null; inteiro = null; bufInteiro = null;
   if (camera) await ligarCamera();
   if (usaEl()){
@@ -573,7 +588,8 @@ const MODOS = {
 const modoAtual = () => MODOS[cfg.rec] || MODOS.simples;
 function restricoes(m){
   return {
-    video: m.hd ? {facingMode: cfg.camera, width:{ideal:1080}, height:{ideal:1920}, frameRate:{ideal:30}} : {facingMode: cfg.camera},
+    video: m.hd ? {facingMode: cfg.camera, width:{ideal:1080}, height:{ideal:1920}, frameRate:{ideal:30}}
+                : {facingMode: cfg.camera, width:{ideal:1920}, height:{ideal:1080}},
     audio: m.audio ? (m.hd ? {echoCancellation:true, noiseSuppression:true, autoGainControl:true} : true) : false
   };
 }
@@ -587,6 +603,8 @@ async function ligarCamera(){
     v.classList.toggle("mirror", cfg.camera === "user");
     v.onpause = () => { if (stream) v.play().catch(() => {}); };
     await v.play().catch(() => {});
+    await new Promise(r => v.videoWidth ? r() : (v.onloadedmetadata = r, setTimeout(r, 1500)));
+    mostrarGuia();
   } catch (e) {
     $("#estado").textContent = "Sem acesso à câmera";
     $("#pillRec").textContent = "Permita câmera e microfone nos ajustes do navegador";
@@ -641,6 +659,20 @@ $("#testeCam").onclick = async () => {
     linhas.push(`${bytes > 1000 ? "✅" : "❌"} ${m.nome}: ${(bytes/1024).toFixed(0)} KB · ${eventos} eventos · ${tipo || "-"}${imagem}${erro ? " · " + erro : ""}`);
     if (bytes > 1000 && !vencedor && m.audio && !som) vencedor = chave;
   }
+  if (vencedor){
+    tela("Testando: os dois formatos (recorte)");
+    let res = "";
+    try {
+      pararStream(); stream = await navigator.mediaDevices.getUserMedia(restricoes(MODOS[vencedor]));
+      const v = $("#cam"); v.srcObject = stream; await v.play().catch(() => {}); await espera(800);
+      const {fontes, parar} = criarFontes(stream, "ambos");
+      const gs = fontes.map(([f, st, tam]) => { const r = new MediaRecorder(st); const p = []; r.ondataavailable = e => { if (e.data && e.data.size) p.push(e.data); };
+        const fim = new Promise(ok => r.onstop = ok); r.start(1000); return {f, tam, r, p, fim}; });
+      await espera(3000); gs.forEach(g => g.r.stop()); await Promise.race([Promise.all(gs.map(g => g.fim)), espera(4000)]); parar();
+      res = gs.map(g => { const kb = new Blob(g.p).size / 1024; return `${kb > 1 ? "✅" : "❌"} ${NOMES_FMT[g.f]} ${g.tam}: ${kb.toFixed(0)} KB`; }).join(" · ");
+    } catch(e) { res = "❌ os dois formatos: " + e.name + ": " + e.message; }
+    linhas.push(res);
+  }
   pararStream();
   if (vencedor){ cfg.rec = vencedor; salvarCfg(); linhas.push(`→ Vou usar: ${MODOS[vencedor].nome}`); }
   else linhas.push("→ Nenhum modo com som funcionou. Mande este print para o Claude.");
@@ -676,25 +708,81 @@ $("#comecar").onclick = async () => {
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let diag = [];
 const logd = m => { diag.push(`${((Date.now() - (inicioRec || Date.now()))/1000).toFixed(1)}s ${m}`); console.log("[ponto]", m); };
+const NOMES_FMT = {original:"Original", vertical:"Vertical", horizontal:"Horizontal"};
+let gravadores = [], pararRecorte = null;
+const par = n => Math.max(2, Math.round(n / 2) * 2);
+// Recorta a imagem da câmera em vertical e/ou horizontal desenhando em telas (canvas) e grava cada uma.
+function criarFontes(st, fmt){
+  if (fmt === "original" || !fmt) return {fontes: [["original", st]], parar: () => {}};
+  const v = $("#cam"), W = v.videoWidth || 1080, H = v.videoHeight || 1920;
+  const quero = fmt === "ambos" ? ["vertical", "horizontal"] : [fmt];
+  const audio = st.getAudioTracks()[0];
+  const extras = [];
+  const telas = quero.map(f => {
+    const r = f === "vertical" ? 9/16 : 16/9; let cw, ch;
+    if (W / H > r){ ch = H; cw = H * r; } else { cw = W; ch = W / r; }
+    const esc = Math.min(1, (f === "vertical" ? 1080 : 1920) / cw);
+    const c = document.createElement("canvas"); c.width = par(cw * esc); c.height = par(ch * esc);
+    return {f, c, g: c.getContext("2d"), sx: (W - cw) / 2, sy: (H - ch) / 2, cw, ch};
+  });
+  let vivo = true;
+  const pinta = () => {
+    if (!vivo) return;
+    for (const t of telas) try { t.g.drawImage(v, t.sx, t.sy, t.cw, t.ch, 0, 0, t.c.width, t.c.height); } catch(e){}
+    v.requestVideoFrameCallback ? v.requestVideoFrameCallback(pinta) : requestAnimationFrame(pinta);
+  };
+  pinta();
+  const fontes = telas.map((t, i) => {
+    const cs = t.c.captureStream(30); extras.push(...cs.getTracks());
+    const a = audio ? (i ? audio.clone() : audio) : null; if (a && i) extras.push(a);
+    return [t.f, new MediaStream([...cs.getVideoTracks(), ...(a ? [a] : [])]), `${t.c.width}x${t.c.height}`];
+  });
+  return {fontes, parar: () => { vivo = false; extras.forEach(x => x.stop()); }};
+}
+function mostrarGuia(){
+  const g = $("#guia"), v = $("#cam");
+  const fmt = cfg.formato || "original";
+  $("#fmtIni").textContent = "Formato: " + ({original:"original", vertical:"vertical", horizontal:"horizontal", ambos:"os dois"})[fmt];
+  if (!comCamera || !stream || fmt === "original" || !v.videoWidth){ g.classList.add("hidden"); return; }
+  const deitado = v.videoWidth > v.videoHeight;
+  // mostra o recorte que NÃO enche a tela: em pé, o horizontal; deitado, o vertical
+  const alvo = fmt === "ambos" ? (deitado ? "vertical" : "horizontal") : fmt;
+  if ((alvo === "vertical") === !deitado){ g.classList.add("hidden"); return; }
+  g.style.aspectRatio = alvo === "vertical" ? "9/16" : "16/9";
+  g.style.width = alvo === "vertical" ? "auto" : "100%"; g.style.height = alvo === "vertical" ? "100%" : "auto";
+  g.classList.remove("hidden");
+}
+$("#fmtIni").onclick = () => {
+  const ordem = ["original", "vertical", "horizontal", "ambos"];
+  cfg.formato = ordem[(ordem.indexOf(cfg.formato || "original") + 1) % ordem.length]; salvarCfg(); mostrarGuia();
+};
 function iniciarGravacao(){
   diag = []; inicioRec = 0;
   const m = modoAtual();
   const tipos = ["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"];
   mimeRec = m.mime ? (tipos.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "") : "";
   logd("modo de gravação: " + m.nome);
-  pedacos = [];
   const tracks = stream.getTracks();
+  const vs = stream.getVideoTracks()[0]?.getSettings?.() || {};
+  logd(`câmera ${vs.width || "?"}x${vs.height || "?"} · tela ${$("#cam").videoWidth}x${$("#cam").videoHeight} · formato ${cfg.formato || "original"}`);
   logd(`sessão de áudio ${navigator.audioSession ? navigator.audioSession.type + "/" + navigator.audioSession.state : "não suportada"}`);
   logd(`início · ${IOS ? "iOS" : "outro"} · formato ${mimeRec || "padrão"} · trilhas ${tracks.map(t => t.kind + ":" + t.readyState + (t.muted ? "(mudo)" : "")).join(", ")}`);
   tracks.forEach(t => { t.onended = () => logd(`trilha ${t.kind} encerrou`); t.onmute = () => logd(`trilha ${t.kind} ficou muda`); t.onunmute = () => logd(`trilha ${t.kind} voltou`); });
-  try {
-    rec = new MediaRecorder(stream, mimeRec ? {mimeType: mimeRec} : undefined);
-  } catch(e) { logd("erro ao criar gravador: " + e.message); rec = new MediaRecorder(stream); }
-  rec.ondataavailable = e => { if (e.data && e.data.size) pedacos.push(e.data); logd(`dados ${e.data ? e.data.size : 0} bytes`); };
-  rec.onerror = e => logd("erro do gravador: " + (e.error ? e.error.name + " " + e.error.message : "?"));
-  rec.onstart = () => logd("gravador começou"); rec.onpause = () => logd("gravador pausou"); rec.onresume = () => logd("gravador retomou");
+  const {fontes, parar} = criarFontes(stream, cfg.formato); pararRecorte = parar;
+  gravadores = fontes.map(([formato, st, tam]) => {
+    let r;
+    try { r = new MediaRecorder(st, mimeRec ? {mimeType: mimeRec} : undefined); }
+    catch(e) { logd("erro ao criar gravador: " + e.message); r = new MediaRecorder(st); }
+    const g = {formato, rec: r, pedacos: []};
+    const n = NOMES_FMT[formato];
+    if (tam) logd(`${n}: ${tam}`);
+    r.ondataavailable = e => { if (e.data && e.data.size) g.pedacos.push(e.data); if (g.pedacos.length <= 3) logd(`${n}: dados ${e.data ? e.data.size : 0} bytes`); };
+    r.onerror = e => logd(`${n}: erro do gravador ` + (e.error ? e.error.name + " " + e.error.message : "?"));
+    r.onstart = () => logd(`${n}: gravador começou`);
+    return g;
+  });
   inicioRec = Date.now();
-  if (m.fatia) rec.start(m.fatia); else rec.start();
+  gravadores.forEach(g => m.fatia ? g.rec.start(m.fatia) : g.rec.start());
   $("#pillRec").textContent = "Gravando"; $("#pillRec").className = "pill rec";
 }
 
@@ -820,11 +908,11 @@ $("#tapzone").onclick = () => { if (avancoManual) avancoManual(); };
 $("#pausar").onclick = () => {
   if (!pausado){
     pausado = true; sessao++; pararVoz(); rodando = false;
-    if (rec && rec.state === "recording") rec.pause();
+    gravadores.forEach(g => { if (g.rec.state === "recording") g.rec.pause(); });
     $("#pausar").textContent = "Continuar"; $("#estado").textContent = "Pausado"; $("#estado").className = "";
     $("#pillRec").className = "pill";
   } else {
-    if (rec && rec.state === "paused") { rec.resume(); $("#pillRec").className = "pill rec"; }
+    gravadores.forEach(g => { if (g.rec.state === "paused") g.rec.resume(); }); if (gravadores.length) $("#pillRec").className = "pill rec";
     irPara(idx);
   }
 };
@@ -837,53 +925,78 @@ document.addEventListener("keydown", e => {
 
 function terminar(){
   rodando = false; pararVoz();
-  if (!comCamera || !rec){ pararStream(); $("#estado").textContent = "Fim do ensaio"; $("#estado").className = "";
+  if (comCamera && !gravadores.length) return; // já está salvando
+  if (!comCamera){ pararStream(); $("#estado").textContent = "Fim do ensaio"; $("#estado").className = "";
     $("#ctrlsRun").classList.add("hidden"); setTimeout(() => mostrar("editor"), 1200); return; }
-  const r = rec; rec = null;
-  r.onstop = async () => {
-    const tipo = (pedacos[0]?.type || r.mimeType || mimeRec || "video/mp4").split(";")[0] || "video/mp4";
-    const blob = new Blob(pedacos, {type: tipo});
-    logd(`fim · ${pedacos.length} pedaços · ${blob.size} bytes · trilhas ${stream ? stream.getTracks().map(t => t.kind + ":" + t.readyState + (t.muted ? "(mudo)" : "")).join(", ") : "-"}`);
+  const lista = gravadores; gravadores = [];
+  $("#estado").textContent = "Salvando…"; $("#estado").className = "";
+  const fim = Date.now(), grupo = String(fim);
+  Promise.all(lista.map(g => new Promise(ok => {
+    const r = g.rec; r.onstop = ok; setTimeout(ok, 5000);
+    if (r.state === "recording" || r.state === "paused") r.stop(); else ok();
+  }))).then(async () => {
+    if (pararRecorte){ pararRecorte(); pararRecorte = null; }
+    const tomadas = lista.map((g, i) => {
+      const tipo = (g.pedacos[0]?.type || g.rec.mimeType || mimeRec || "video/mp4").split(";")[0] || "video/mp4";
+      const blob = new Blob(g.pedacos, {type: tipo});
+      logd(`fim ${NOMES_FMT[g.formato]} · ${g.pedacos.length} pedaços · ${blob.size} bytes`);
+      return {id: grupo + (i ? "-" + i : ""), grupo, formato: g.formato, roteiroId: atual.id, titulo: atual.titulo || "video", data: fim,
+              dur: (fim - inicioRec) / 1000, tipo, blob};
+    });
+    logd(`trilhas no fim ${stream ? stream.getTracks().map(t => t.kind + ":" + t.readyState + (t.muted ? "(mudo)" : "")).join(", ") : "-"}`);
     pararStream();
-    const t = {id: String(Date.now()), roteiroId: atual.id, titulo: atual.titulo || "video", data: Date.now(),
-               dur: (Date.now() - inicioRec) / 1000, tipo, blob, diag: diag.slice()};
-    try { await putTomada(t); } catch(e){ console.warn("não guardou", e); }
-    verResultado(t);
-  };
-  logd("parando · estado " + r.state);
-  if (r.state === "recording" || r.state === "paused") r.stop(); else r.onstop();
+    for (const t of tomadas){ t.diag = diag.slice(); try { await putTomada(t); } catch(e){ console.warn("não guardou", e); } }
+    verResultado(tomadas);
+  });
 }
 
 /* ---------- resultado ---------- */
-let tomadaAtual = null, urlAtual = null;
-function verResultado(t){
+let tomadasAtuais = [], tomadaAtual = null, urlAtual = null;
+function verResultado(x){
+  tomadasAtuais = Array.isArray(x) ? x : [x];
+  const abas = $("#abas"); abas.innerHTML = "";
+  abas.classList.toggle("hidden", tomadasAtuais.length < 2);
+  tomadasAtuais.forEach(t => {
+    const b = document.createElement("button"); b.className = "btn sec"; b.textContent = NOMES_FMT[t.formato] || "Vídeo";
+    b.onclick = () => mostrarTomada(t); abas.appendChild(b);
+  });
+  const vazio = tomadasAtuais.every(t => t.blob.size < 1000);
+  $("#salvarVideo").disabled = vazio;
+  $("#salvarVideo").textContent = tomadasAtuais.length > 1 ? `Salvar os ${tomadasAtuais.length} no Fotos` : "Salvar no Fotos";
+  $("#diag").parentElement.open = vazio;
+  $("#diag").textContent = (tomadasAtuais[0].diag || []).join("\n");
+  mostrarTomada(tomadasAtuais[0]);
+  if (vazio) $("#resInfo").textContent = "A gravação veio vazia. Tire um print desta tela e mande para o Claude.";
+  mostrar("resultado");
+}
+function mostrarTomada(t){
   tomadaAtual = t; if (urlAtual) URL.revokeObjectURL(urlAtual);
   urlAtual = URL.createObjectURL(t.blob); $("#playback").src = urlAtual + "#t=0.1";
-  $("#resInfo").textContent = `${fmtTempo(t.dur)} · ${(t.blob.size/1048576).toFixed(1)} MB · ${t.tipo}`;
-  const vazio = t.blob.size < 1000;
-  $("#salvarVideo").disabled = vazio;
-  $("#diag").parentElement.open = vazio;
-  if (vazio) $("#resInfo").textContent = "A gravação veio vazia. Tire um print desta tela e mande para o Claude.";
-  $("#diag").textContent = (t.diag || []).join("\n");
-  mostrar("resultado");
+  [...$("#abas").children].forEach((b, i) => b.classList.toggle("on", tomadasAtuais[i] === t));
+  $("#resInfo").textContent = `${t.formato && t.formato !== "original" ? NOMES_FMT[t.formato] + " · " : ""}${fmtTempo(t.dur)} · ${(t.blob.size/1048576).toFixed(1)} MB · ${t.tipo}`;
+  $("#playback").onloadedmetadata = () => { const v = $("#playback"); if (v.videoWidth) $("#resInfo").textContent += ` · ${v.videoWidth}x${v.videoHeight}`; };
 }
 function nomeArquivo(t){
   const base = (t.titulo || "video").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w]+/g,"-").replace(/^-|-$/g,"").toLowerCase() || "video";
-  return `${base}-${carimbo(new Date(t.data))}.${t.tipo.includes("webm") ? "webm" : "mp4"}`;
+  const fmt = t.formato && t.formato !== "original" ? "-" + t.formato : "";
+  return `${base}-${carimbo(new Date(t.data))}${fmt}.${t.tipo.includes("webm") ? "webm" : "mp4"}`;
 }
 const carimbo = d => { const z = n => String(n).padStart(2,"0"); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}h${z(d.getMinutes())}`; };
-async function compartilhar(t){
-  const file = new File([t.blob], nomeArquivo(t), {type: t.tipo});
+async function compartilhar(x){
+  const lista = (Array.isArray(x) ? x : [x]).filter(t => t.blob.size >= 1000);
+  const files = lista.map(t => new File([t.blob], nomeArquivo(t), {type: t.tipo}));
   let motivo = "este navegador não abre o menu de compartilhar";
-  if (navigator.canShare && navigator.canShare({files:[file]})){
-    try { await navigator.share({files:[file]}); return; }
+  if (navigator.canShare && navigator.canShare({files})){
+    try { await navigator.share({files}); return; }
     catch(e){ if (e.name === "AbortError") return; motivo = e.name + ": " + e.message; }
   }
   $("#resInfo").textContent = `Baixei para Arquivos (${motivo}). Abra o arquivo, toque em Compartilhar e escolha "Salvar Vídeo".`;
-  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
-  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  files.forEach((file, i) => setTimeout(() => {
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }, i * 800));
 }
-$("#salvarVideo").onclick = () => compartilhar(tomadaAtual);
+$("#salvarVideo").onclick = () => compartilhar(tomadasAtuais);
 $("#denovo").onclick = () => abrirPonto(true);
 $("#resVoltar").onclick = () => { $("#playback").pause(); renderTomadas(); mostrar("editor"); };
 

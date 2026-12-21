@@ -47,6 +47,10 @@ A chave fica só no seu aparelho. Cada roteiro de 1 minuto usa algo como 800 a 1
   - **Frase a frase:** a voz fala uma frase, para e espera você repetir.
 - No modo frase a frase, **Velocidade da voz** e **Tempo para você repetir:** aumente o tempo se a próxima frase começar antes de você terminar.
 - **Como avançar:** escolha entre automático (o app espera o tempo da frase) e toque na tela.
+- **Formato do vídeo:** original, vertical 9:16, horizontal 16:9 ou **os dois no mesmo take**. Também dá para trocar no botão **Formato** da tela da câmera.
+  - Os formatos vertical e horizontal são recortes da imagem da câmera. Fique no centro: a linha tracejada mostra a área do outro formato.
+  - Com o celular deitado, o horizontal sai em resolução cheia e o vertical sai mais suave. Com o celular em pé, é o contrário.
+  - No fim, **Salvar os 2 no Fotos** manda os dois vídeos de uma vez.
 - **Mostrar a frase na tela:** ajuda no ensaio, mas deixe desligado na gravação para o olhar ficar na lente.
 
 ## O que fica guardado
