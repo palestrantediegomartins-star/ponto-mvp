@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d6b58">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ponto">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Ponto · MVP Grupo Martins</title>
+<style>
+:root{
+  --bg:#fbf8f3;--surface:#f2ede4;--border:#e2dbcf;--border-input:#857c6e;
+  --text:#1d2421;--muted:#5a625d;--accent:#0d6b58;--on-accent:#fff;
+  --danger:#b4232a;--success:#2f6b1f;--soft:#e3d9f2;--on-soft:#3b2a63;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:16px/1.45 -apple-system,BlinkMacSystemFont,"Plus Jakarta Sans","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);-webkit-tap-highlight-color:transparent}
+button,input,textarea,select{font:inherit;color:inherit}
+.wrap{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px)}
+header.top{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+header.top h1{font-size:22px;margin:0;flex:1}
+header.top small{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.btn{border:0;border-radius:999px;padding:12px 18px;background:var(--accent);color:var(--on-accent);font-weight:650;cursor:pointer;min-height:44px}
+.btn.sec{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn.ghost{background:transparent;color:var(--accent);padding:10px 8px}
+.btn.danger{background:transparent;color:var(--danger);border:1px solid var(--border)}
+.btn.big{width:100%;padding:16px;font-size:18px}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 16px;margin-bottom:10px}
+.item{display:block;width:100%;text-align:left;cursor:pointer}
+.item b{display:block;font-size:17px}
+.item span{color:var(--muted);font-size:14px}
+.empty{text-align:center;color:var(--muted);padding:40px 12px}
+label.f{display:block;font-weight:600;margin:14px 0 6px}
+input[type=text],textarea,select{width:100%;border:1px solid var(--border-input);border-radius:10px;background:#fff;padding:12px}
+textarea{min-height:240px;resize:vertical;line-height:1.55}
+.hint{color:var(--muted);font-size:14px}
+.saved{font-size:13px;color:var(--success);min-height:18px}
+.chunks{margin:10px 0 0;padding-left:22px;color:var(--muted);font-size:14px;max-height:180px;overflow:auto}
+.hidden{display:none!important}
+dialog{border:0;border-radius:18px;padding:20px;width:min(92vw,520px);background:var(--bg);color:var(--text)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.set{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center}
+.set output{font-variant-numeric:tabular-nums;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+
+/* tela do ponto */
+#ponto{position:fixed;inset:0;background:#000;color:#fff;z-index:10;display:flex;flex-direction:column}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cam.mirror{transform:scaleX(-1)}
+.ov{position:relative;z-index:2;display:flex;flex-direction:column;height:100%;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+.ovtop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pill{background:rgba(0,0,0,.55);border-radius:999px;padding:8px 14px;font-weight:700;font-size:15px}
+.pill.rec::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff3b30;margin-right:8px;vertical-align:1px;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.lens{margin:10px auto 0;font-size:13px;opacity:.85;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:999px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px}
+#estado{font-size:44px;font-weight:800;letter-spacing:-.5px;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+#estado.ouca{color:#bfe9dd}
+#estado.fale{color:#fff}
+.comtexto #estado{font-size:28px}
+#frase{font-size:26px;font-weight:700;line-height:1.3;text-align:center;margin:10px auto 0;max-width:600px;background:rgba(0,0,0,.6);padding:12px 16px;border-radius:14px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+#frase .prox{display:block;font-size:16px;font-weight:500;opacity:.6;margin-top:6px}
+#conta{font-size:120px;font-weight:800}
+.bar{height:6px;background:rgba(255,255,255,.25);border-radius:6px;overflow:hidden;width:min(80vw,420px)}
+.bar i{display:block;height:100%;width:0;background:#fff}
+.ctrls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.cb{background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:12px 16px;font-weight:650;min-width:56px;min-height:48px}
+.cb.stop{background:#b4232a;border-color:#b4232a}
+.cb.go{background:var(--accent);border-color:var(--accent);font-size:18px;padding:16px 28px}
+#tapzone{position:absolute;inset:0;z-index:1}
+#resultado video{width:100%;max-height:60vh;background:#000;border-radius:var(--r)}
+</style>
+</head>
+<body>
+
+<!-- LISTA -->
+<section id="lista" class="wrap">
+  <header class="top">
+    <h1>Ponto<small>MVP interno · Grupo Martins</small></h1>
+    <button class="btn ghost" id="abrirCfg" aria-label="Ajustes">Ajustes</button>
+  </header>
+  <button class="btn big" id="novo">+ Novo roteiro</button>
+  <p class="hint" style="margin:10px 2px 18px">Escreva ou cole o roteiro. A voz lê o roteiro no seu fone e você fala junto, um pouco atrás, olhando para a câmera.</p>
+  <div id="itens"></div>
+</section>
+
+<!-- EDITOR -->
+<section id="editor" class="wrap hidden">
+  <header class="top">
+    <button class="btn ghost" id="voltarLista">‹ Roteiros</button>
+    <h1></h1>
+    <button class="btn ghost" id="apagar" style="color:var(--danger)">Apagar</button>
+  </header>
+  <label class="f" for="titulo">Título</label>
+  <input type="text" id="titulo" placeholder="Ex.: Convite para o treinamento de vendas">
+  <label class="f" for="texto">Roteiro (o que você vai falar)</label>
+  <textarea id="texto" placeholder="Cole aqui o texto falado. Frases curtas funcionam melhor."></textarea>
+  <div class="row" style="justify-content:space-between;margin-top:6px">
+    <span class="saved" id="salvo"></span>
+    <button class="btn ghost" id="abrirIA">Criar roteiro com IA</button>
+  </div>
+  <div class="card">
+    <b id="resumo">0 frases</b>
+    <ol class="chunks" id="chunks"></ol>
+  </div>
+  <div class="row" style="margin-top:14px">
+    <button class="btn big" id="gravar">Gravar com ponto</button>
+    <button class="btn sec big" id="ensaiar">Só o áudio do ponto (sem câmera)</button>
+  </div>
+  <div id="tomadasBox" class="hidden" style="margin-top:22px">
+    <h2 style="font-size:18px">Gravações guardadas neste aparelho</h2>
+    <div id="tomadas"></div>
+  </div>
+</section>
+
+<!-- RESULTADO -->
+<section id="resultado" class="wrap hidden">
+  <header class="top"><h1>Gravação pronta</h1></header>
+  <video id="playback" controls playsinline></video>
+  <p class="hint" id="resInfo"></p>
+  <div class="row">
+    <button class="btn big" id="salvarVideo">Salvar no Fotos</button>
+    <button class="btn sec big" id="denovo">Gravar de novo</button>
+    <button class="btn ghost" id="resVoltar">Voltar ao roteiro</button>
+  </div>
+  <details style="margin:10px 0"><summary class="hint">Detalhes técnicos</summary><pre id="diag" style="white-space:pre-wrap;font-size:12px;color:var(--muted)"></pre></details>
+  <p class="hint">No menu que abrir, toque em <b>Salvar Vídeo</b> (role a lista para baixo se não aparecer). A gravação também fica guardada neste app até você apagar.</p>
+</section>
+
+<!-- PONTO -->
+<section id="ponto" class="hidden">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="tapzone"></div>
+  <div class="ov">
+    <div class="ovtop">
+      <span class="pill" id="pillRec">Pronto</span>
+      <span class="pill" id="contador">0/0</span>
+    </div>
+    <div class="lens" id="lensTip">Olhe para a lente ↑</div>
+    <div id="frase" class="hidden"></div>
+    <div class="mid">
+      <div id="conta" class="hidden">3</div>
+      <div id="estado">Coloque o fone</div>
+      <div class="bar"><i id="barra"></i></div>
+    </div>
+    <div class="ctrls" id="ctrlsIni">
+      <button class="cb" id="sairIni">Cancelar</button>
+      <button class="cb" id="trocaCam">Trocar câmera</button>
+      <button class="cb" id="txtIni">Texto: sim</button>
+      <button class="cb" id="testeCam">Diagnóstico</button>
+      <button class="cb go" id="comecar">Começar</button>
+    </div>
+    <div class="ctrls hidden" id="ctrlsRun">
+      <button class="cb" id="anterior" aria-label="Frase anterior">‹ Voltar</button>
+      <button class="cb" id="repetir">Repetir</button>
+      <button class="cb" id="txtRun">Texto</button>
+      <button class="cb" id="pausar">Pausar</button>
+      <button class="cb" id="proxima" aria-label="Próxima frase">Próxima ›</button>
+      <button class="cb stop" id="parar">Parar</button>
+    </div>
+  </div>
+</section>
+
+<!-- AJUSTES -->
+<dialog id="cfg">
+  <h2 style="margin-top:0">Ajustes do ponto</h2>
+  <div class="card" style="margin-top:6px">
+    <b>Voz realista (ElevenLabs)</b>
+    <p class="hint" style="margin:4px 0 8px">No iPhone, a voz do aparelho não toca enquanto a câmera grava. Com a ElevenLabs, a voz vira um áudio comum, que toca junto com a gravação. Crie a chave em elevenlabs.io → Developers → API Keys. Ela fica só neste aparelho.</p>
+    <input type="password" id="elKey" placeholder="Chave da API da ElevenLabs" autocomplete="off">
+    <div class="row" style="margin-top:8px"><button class="btn sec" id="elCarregar">Carregar vozes</button><span class="hint" id="elStatus"></span></div>
+    <select id="elVoz" style="margin-top:8px"></select>
+  </div>
+  <label class="f" for="voz">Voz do aparelho (sem chave, só para ensaio)</label>
+  <select id="voz"></select>
+  <label class="f" for="fluxo">Como a voz lê</label>
+  <select id="fluxo">
+    <option value="continuo">Contínuo: a voz lê sem parar e você fala junto, um pouco atrás</option>
+    <option value="frase">Frase a frase: a voz fala, para, e você repete</option>
+  </select>
+  <div class="set" style="margin-top:14px">
+    <label for="rate">Velocidade da voz</label><output id="rateOut"></output>
+    <input type="range" id="rate" min="0.7" max="1.4" step="0.05" style="grid-column:1/-1">
+    <label for="atraso" class="soCont">Quanto você fala atrás da voz</label><output id="atrasoOut" class="soCont"></output>
+    <input type="range" id="atraso" class="soCont" min="0.5" max="3" step="0.1" style="grid-column:1/-1">
+    <label for="intervalo" class="soCont">Respiro entre as frases</label><output id="intervaloOut" class="soCont"></output>
+    <input type="range" id="intervalo" class="soCont" min="0" max="1.5" step="0.1" style="grid-column:1/-1">
+    <label for="pausa" class="soFrase">Tempo para você repetir</label><output id="pausaOut" class="soFrase"></output>
+    <input type="range" id="pausa" class="soFrase" min="0.8" max="2" step="0.1" style="grid-column:1/-1">
+  </div>
+  <p class="hint soCont" style="margin:6px 0 0">O texto na tela troca junto com você (a voz + esse atraso). Em cinza, a próxima frase.</p>
+  <label class="f soFrase" for="modo">Como avançar</label>
+  <select id="modo" class="soFrase">
+    <option value="auto">Automático (espera o tempo da frase)</option>
+    <option value="toque">Toque na tela quando terminar</option>
+  </select>
+  <label class="f" for="sessao">Modo de áudio (teste)</label>
+  <select id="sessao">
+    <option value="auto">Padrão do iPhone</option>
+    <option value="play-and-record">Tocar e gravar juntos (só com fone)</option>
+  </select>
+  <label class="f"><input type="checkbox" id="mostrar"> Mostrar a frase na tela</label>
+  <label class="f" for="tamanho">Tamanho das frases</label>
+  <select id="tamanho">
+    <option value="8">Curtas (até ~8 palavras)</option>
+    <option value="12">Médias (até ~12 palavras)</option>
+    <option value="16">Longas (até ~16 palavras)</option>
+  </select>
+  <div class="row" style="margin-top:18px;justify-content:space-between">
+    <button class="btn sec" id="testarVoz">Testar voz</button>
+    <button class="btn" id="fecharCfg">Pronto</button>
+  </div>
+</dialog>
+
+<!-- IA -->
+<dialog id="ia">
+  <h2 style="margin-top:0">Criar roteiro com IA</h2>
+  <p class="hint">Descreva a ideia. O app monta o pedido; você cola no Claude ou no ChatGPT e traz o texto de volta.</p>
+  <label class="f" for="ideia">Ideia do vídeo</label>
+  <textarea id="ideia" style="min-height:110px" placeholder="Ex.: convidar empresários para o treinamento in company de vendas, mostrando 3 erros comuns"></textarea>
+  <label class="f" for="duracao">Duração</label>
+  <select id="duracao"><option>30 segundos</option><option selected>60 segundos</option><option>90 segundos</option><option>3 minutos</option></select>
+  <div class="row" style="margin-top:18px;justify-content:space-between">
+    <button class="btn ghost" id="fecharIA">Fechar</button>
+    <div class="row">
+      <button class="btn sec" id="copiarPrompt">Copiar pedido</button>
+      <a class="btn" href="https://claude.ai/new" target="_blank" rel="noopener" style="text-decoration:none">Abrir Claude</a>
+    </div>
+  </div>
+  <p class="saved" id="copiado"></p>
+</dialog>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const LS_R = "ponto.roteiros", LS_C = "ponto.cfg";
+
+/* ---------- dados ---------- */
+let roteiros = JSON.parse(localStorage.getItem(LS_R) || "[]");
+let cfg = Object.assign({voz:"", rate:1, pausa:1.2, modo:"auto", mostrar:true, tamanho:12, camera:"user", fluxo:"continuo", atraso:1.5, intervalo:0.4},
+                        JSON.parse(localStorage.getItem(LS_C) || "{}"));
+const salvarCfg = () => localStorage.setItem(LS_C, JSON.stringify(cfg));
+const salvarRoteiros = () => localStorage.setItem(LS_R, JSON.stringify(roteiros));
+let atual = null; // roteiro aberto
+
+/* IndexedDB para as gravações (não se perdem se fechar o app) */
+const idb = new Promise((ok, err) => {
+  const r = indexedDB.open("ponto", 2);
+  r.onupgradeneeded = () => { const db = r.result;
+    if (!db.objectStoreNames.contains("tomadas")) db.createObjectStore("tomadas", {keyPath:"id"});
+    if (!db.objectStoreNames.contains("audios")) db.createObjectStore("audios"); };
+  r.onsuccess = () => ok(r.result); r.onerror = () => err(r.error);
+});
+async function tx(mode, fn){ const db = await idb; return new Promise((ok, err) => {
+  const t = db.transaction("tomadas", mode); const st = t.objectStore("tomadas");
+  const req = fn(st); t.oncomplete = () => ok(req && req.result); t.onerror = () => err(t.error); }); }
+const putTomada = o => tx("readwrite", s => s.put(o));
+const delTomada = id => tx("readwrite", s => s.delete(id));
+const allTomadas = () => tx("readonly", s => s.getAll());
+async function audioCache(chave, valor){ const db = await idb; return new Promise((ok, err) => {
+  const t = db.transaction("audios", valor ? "readwrite" : "readonly"); const st = t.objectStore("audios");
+  const req = valor ? st.put(valor, chave) : st.get(chave); t.oncomplete = () => ok(req.result); t.onerror = () => err(t.error); }); }
+
+/* ---------- frases ---------- */
+function dividir(texto, max = cfg.tamanho){
+  const limpo = texto.replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  if (!limpo) return [];
+  const sentencas = limpo.match(/[^.!?…;:]+[.!?…;:]*["”']?/g) || [limpo];
+  const out = [];
+  for (let s of sentencas){
+    s = s.trim(); if (!s) continue;
+    if (palavras(s) <= max){ out.push(s); continue; }
+    // junta pedaços entre vírgulas até o limite; o que passar, quebra em partes iguais num ponto natural
+    let buf = "";
+    for (const p of s.split(/(?<=,)\s+/)){
+      const junto = buf ? buf + " " + p : p;
+      if (palavras(junto) <= max) buf = junto;
+      else { if (buf) out.push(...quebrar(buf, max)); buf = p; }
+    }
+    if (buf) out.push(...quebrar(buf, max));
+  }
+  return out.filter(f => /[\p{L}\p{N}]/u.test(f));
+}
+const palavras = s => s.split(/\s+/).filter(Boolean).length;
+const BOM_INICIO = new Set("e que mas porque quando para pra por com sem se como onde ou enquanto até".split(" "));
+const NAO_TERMINA = new Set("o a os as um uma uns umas de do da dos das no na nos nas em ao à pelo pela meu minha seu sua".split(" "));
+function quebrar(s, max){
+  const w = s.split(" "), n = w.length;
+  if (n <= max) return [s];
+  const partes = Math.ceil(n / (max - 1)), alvo = n / partes, cortes = [];
+  for (let k = 1; k < partes; k++){
+    const ideal = Math.round(k * alvo); let melhor = null, nota = 1e9;
+    for (let i = Math.max(2, ideal - 3); i <= Math.min(n - 2, ideal + 3); i++){
+      const ant = w[i-1].toLowerCase();
+      if (NAO_TERMINA.has(ant) || BOM_INICIO.has(ant)) continue;
+      const dist = Math.abs(i - ideal);
+      const pts = dist - (w[i-1].endsWith(",") ? 4 : 0) - (BOM_INICIO.has(w[i].toLowerCase()) ? 3 : 0);
+      if (pts < nota){ nota = pts; melhor = i; }
+    }
+    cortes.push(melhor ?? ideal);
+  }
+  const out = []; let ini = 0;
+  for (const c of [...cortes, n]){ if (c > ini){ out.push(w.slice(ini, c).join(" ")); ini = c; } }
+  return out;
+}
+function estimar(frases){
+  const seg = frases.reduce((t, f) => t + palavras(f) / 2.6 / cfg.rate * (1 + 1.15 * cfg.pausa) + 0.6, 0);
+  const m = Math.floor(seg / 60), s = Math.round(seg % 60);
+  return m ? `${m} min ${s}s` : `${s}s`;
+}
+
+/* ---------- telas ---------- */
+function mostrar(id){ for (const s of ["lista","editor","resultado","ponto"]) $("#"+s).classList.toggle("hidden", s !== id); window.scrollTo(0,0); }
+
+function renderLista(){
+  const box = $("#itens");
+  if (!roteiros.length){ box.innerHTML = '<div class="empty">Nenhum roteiro ainda.<br>Toque em “Novo roteiro” para começar.</div>'; return; }
+  box.innerHTML = "";
+  [...roteiros].sort((a,b) => b.atualizado - a.atualizado).forEach(r => {
+    const b = document.createElement("button");
+    b.className = "card item";
+    const n = dividir(r.texto).length;
+    b.innerHTML = `<b></b><span>${n} frase${n===1?"":"s"} · ${new Date(r.atualizado).toLocaleDateString("pt-BR")}</span>`;
+    b.querySelector("b").textContent = r.titulo || "Sem título";
+    b.onclick = () => abrir(r.id);
+    box.appendChild(b);
+  });
+}
+
+function abrir(id){
+  atual = roteiros.find(r => r.id === id);
+  $("#titulo").value = atual.titulo; $("#texto").value = atual.texto;
+  $("#salvo").textContent = "";
+  renderChunks(); renderTomadas(); mostrar("editor");
+}
+
+$("#novo").onclick = () => {
+  const r = {id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()), titulo:"", texto:"", atualizado: Date.now()};
+  roteiros.push(r); salvarRoteiros(); abrir(r.id); $("#titulo").focus();
+};
+$("#voltarLista").onclick = () => { renderLista(); mostrar("lista"); };
+$("#apagar").onclick = () => {
+  if (!confirm("Apagar este roteiro? As gravações guardadas continuam até você apagá-las.")) return;
+  roteiros = roteiros.filter(r => r !== atual); salvarRoteiros(); renderLista(); mostrar("lista");
+};
+
+let tSalvar;
+function editar(){
+  atual.titulo = $("#titulo").value; atual.texto = $("#texto").value; atual.atualizado = Date.now();
+  $("#salvo").textContent = "Salvando…"; clearTimeout(tSalvar);
+  tSalvar = setTimeout(() => { salvarRoteiros(); $("#salvo").textContent = "Salvo ✓"; }, 400);
+  renderChunks();
+}
+$("#titulo").oninput = editar; $("#texto").oninput = editar;
+
+function renderChunks(){
+  const fr = dividir(atual.texto);
+  $("#resumo").textContent = fr.length ? `${fr.length} frases · cerca de ${estimar(fr)} de gravação` : "Escreva o roteiro acima";
+  const ol = $("#chunks"); ol.innerHTML = "";
+  fr.forEach(f => { const li = document.createElement("li"); li.textContent = f; ol.appendChild(li); });
+  $("#gravar").disabled = $("#ensaiar").disabled = !fr.length;
+}
+
+async function renderTomadas(){
+  let lista = [];
+  try { lista = (await allTomadas()).filter(t => t.roteiroId === atual.id).sort((a,b) => b.data - a.data); } catch(e){}
+  $("#tomadasBox").classList.toggle("hidden", !lista.length);
+  const box = $("#tomadas"); box.innerHTML = "";
+  lista.forEach(t => {
+    const d = document.createElement("div"); d.className = "card";
+    d.innerHTML = `<div class="row" style="justify-content:space-between"><span>${new Date(t.data).toLocaleString("pt-BR")} · ${fmtTempo(t.dur)}</span>
+      <span class="row"><button class="btn sec" data-a="ver">Ver</button><button class="btn sec" data-a="salvar">Salvar</button><button class="btn danger" data-a="del">Apagar</button></span></div>`;
+    d.querySelector('[data-a=ver]').onclick = () => verResultado(t);
+    d.querySelector('[data-a=salvar]').onclick = () => compartilhar(t);
+    d.querySelector('[data-a=del]').onclick = async () => { if (confirm("Apagar esta gravação do aparelho?")) { await delTomada(t.id); renderTomadas(); } };
+    box.appendChild(d);
+  });
+}
+const fmtTempo = s => `${Math.floor(s/60)}:${String(Math.round(s%60)).padStart(2,"0")}`;
+
+/* ---------- vozes ---------- */
+let vozes = [];
+function carregarVozes(){
+  vozes = speechSynthesis.getVoices().filter(v => /^pt/i.test(v.lang));
+  vozes.sort((a,b) => (b.lang === "pt-BR") - (a.lang === "pt-BR") || a.name.localeCompare(b.name));
+  const sel = $("#voz"); sel.innerHTML = "";
+  if (!vozes.length){ sel.innerHTML = '<option value="">Voz padrão do aparelho</option>'; return; }
+  vozes.forEach(v => { const o = document.createElement("option"); o.value = v.name; o.textContent = `${v.name} (${v.lang})`; sel.appendChild(o); });
+  sel.value = vozes.some(v => v.name === cfg.voz) ? cfg.voz : vozes[0].name;
+}
+if ("speechSynthesis" in window){ carregarVozes(); speechSynthesis.onvoiceschanged = carregarVozes; }
+
+function falar(txt){
+  return new Promise(res => {
+    let feito = false; const fim = () => { if (!feito){ feito = true; res(); } };
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = "pt-BR"; u.rate = cfg.rate;
+    const v = vozes.find(v => v.name === cfg.voz) || vozes[0]; if (v) u.voice = v;
+    u.onend = fim; u.onerror = fim;
+    speechSynthesis.speak(u);
+    setTimeout(fim, 1500 + txt.length * 110 / cfg.rate); // segurança se o onend não vier
+  });
+}
+
+/* ---------- voz por arquivo de áudio (ElevenLabs) ---------- */
+let actx = null, fonte = null, buffers = null, brutos = null;
+const ctxAudio = () => actx || (actx = new (window.AudioContext || window.webkitAudioContext)());
+const usaEl = () => !!(cfg.elKey && cfg.elVoz);
+async function gerarAudio(texto){
+  const vel = Math.min(1.2, Math.max(0.7, cfg.rate));
+  const chave = `${cfg.elVoz}|${vel}|${texto}`;
+  const salvo = await audioCache(chave).catch(() => null); if (salvo) return salvo;
+  const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${cfg.elVoz}?output_format=mp3_44100_128`, {
+    method: "POST", headers: {"xi-api-key": cfg.elKey, "Content-Type": "application/json"},
+    body: JSON.stringify({text: texto, model_id: "eleven_multilingual_v2", language_code: "pt",
+                          voice_settings: {stability: 0.5, similarity_boost: 0.75, speed: vel}})
+  });
+  if (!r.ok){ let m = "erro " + r.status; try { const j = await r.json(); m = j.detail?.message || j.detail?.status || m; } catch(e){} throw new Error(m); }
+  const buf = await r.arrayBuffer(); audioCache(chave, buf).catch(() => {}); return buf;
+}
+function tocar(buffer){
+  return new Promise(res => {
+    pararVoz(); const c = ctxAudio(); const f = c.createBufferSource(); f.buffer = buffer; f.connect(c.destination);
+    f.onended = () => { if (fonte === f) fonte = null; res(); }; fonte = f; f.start();
+  });
+}
+let fontesCont = [];
+function pararVoz(){ try { speechSynthesis.cancel(); } catch(e){}
+  fontesCont.forEach(s => { try { s.stop(); } catch(e){} }); fontesCont = [];
+  if (fonte){ const f = fonte; fonte = null; try { f.onended = null; f.stop(); } catch(e){} } }
+function falarFrase(i){ return buffers && buffers[i] ? tocar(buffers[i]) : falar(frases[i]); }
+
+/* ---------- ajustes ---------- */
+function syncCfgUI(){
+  $("#rate").value = cfg.rate; $("#rateOut").textContent = cfg.rate.toFixed(2) + "×";
+  $("#pausa").value = cfg.pausa; $("#pausaOut").textContent = cfg.pausa.toFixed(1) + "×";
+  $("#fluxo").value = cfg.fluxo;
+  $("#atraso").value = cfg.atraso; $("#atrasoOut").textContent = cfg.atraso.toFixed(1) + " s";
+  $("#intervalo").value = cfg.intervalo; $("#intervaloOut").textContent = cfg.intervalo.toFixed(1) + " s";
+  document.querySelectorAll(".soCont").forEach(e => e.classList.toggle("hidden", cfg.fluxo !== "continuo"));
+  document.querySelectorAll(".soFrase").forEach(e => e.classList.toggle("hidden", cfg.fluxo === "continuo"));
+  $("#modo").value = cfg.modo; $("#sessao").value = cfg.sessao || "auto"; $("#mostrar").checked = cfg.mostrar; $("#tamanho").value = String(cfg.tamanho);
+}
+$("#abrirCfg").onclick = () => { carregarVozes(); syncCfgUI(); syncEl(); $("#cfg").showModal(); };
+$("#voz").onchange = e => { cfg.voz = e.target.value; salvarCfg(); };
+$("#rate").oninput = e => { cfg.rate = +e.target.value; salvarCfg(); syncCfgUI(); };
+$("#pausa").oninput = e => { cfg.pausa = +e.target.value; salvarCfg(); syncCfgUI(); };
+$("#modo").onchange = e => { cfg.modo = e.target.value; salvarCfg(); };
+$("#fluxo").onchange = e => { cfg.fluxo = e.target.value; salvarCfg(); syncCfgUI(); };
+$("#atraso").oninput = e => { cfg.atraso = +e.target.value; salvarCfg(); syncCfgUI(); };
+$("#intervalo").oninput = e => { cfg.intervalo = +e.target.value; salvarCfg(); syncCfgUI(); };
+$("#sessao").onchange = e => { cfg.sessao = e.target.value; salvarCfg(); };
+$("#mostrar").onchange = e => { cfg.mostrar = e.target.checked; salvarCfg(); };
+$("#tamanho").onchange = e => { cfg.tamanho = +e.target.value; salvarCfg(); if (atual) renderChunks(); renderLista(); };
+$("#testarVoz").onclick = async () => {
+  pararVoz(); const txt = "Oi! Eu sou o seu ponto. Ouça a frase e repita olhando para a câmera.";
+  if (usaEl()) { try { await ctxAudio().resume(); const b = await ctxAudio().decodeAudioData((await gerarAudio(txt)).slice(0)); tocar(b); }
+                 catch(e) { $("#elStatus").textContent = "Não deu: " + e.message; } }
+  else falar(txt);
+};
+$("#fecharCfg").onclick = () => $("#cfg").close();
+function syncEl(){
+  $("#elKey").value = cfg.elKey || "";
+  const sel = $("#elVoz"); sel.innerHTML = "";
+  (cfg.elVozes || []).forEach(v => { const o = document.createElement("option"); o.value = v.id; o.textContent = v.nome; sel.appendChild(o); });
+  sel.classList.toggle("hidden", !(cfg.elVozes || []).length); if (cfg.elVoz) sel.value = cfg.elVoz;
+  $("#elStatus").textContent = cfg.elKey ? (cfg.elVoz ? "Pronto ✓" : "Carregue as vozes") : "";
+}
+$("#elKey").onchange = e => { cfg.elKey = e.target.value.trim(); salvarCfg(); syncEl(); };
+$("#elVoz").onchange = e => { cfg.elVoz = e.target.value; salvarCfg(); syncEl(); };
+$("#elCarregar").onclick = async () => {
+  cfg.elKey = $("#elKey").value.trim(); salvarCfg();
+  if (!cfg.elKey) { $("#elStatus").textContent = "Cole a chave primeiro"; return; }
+  $("#elStatus").textContent = "Carregando…";
+  try {
+    const r = await fetch("https://api.elevenlabs.io/v1/voices", {headers: {"xi-api-key": cfg.elKey}});
+    if (!r.ok) throw new Error(r.status === 401 ? "chave inválida" : "erro " + r.status);
+    const j = await r.json();
+    cfg.elVozes = j.voices.map(v => ({id: v.voice_id, nome: `${v.name}${v.labels?.gender ? " · " + v.labels.gender : ""}${v.category === "premade" ? "" : " · sua"}`}));
+    if (!cfg.elVozes.some(v => v.id === cfg.elVoz)) cfg.elVoz = cfg.elVozes[0]?.id || "";
+    salvarCfg(); syncEl();
+  } catch(e) { $("#elStatus").textContent = "Não deu: " + e.message; }
+};
+
+/* ---------- IA (sem chave: monta o pedido) ---------- */
+$("#abrirIA").onclick = () => { $("#copiado").textContent = ""; $("#ia").showModal(); };
+$("#fecharIA").onclick = () => $("#ia").close();
+$("#copiarPrompt").onclick = async () => {
+  const ideia = $("#ideia").value.trim() || "(descreva a ideia aqui)";
+  const p = `Escreva o roteiro falado de um vídeo de ${$("#duracao").value} para redes sociais, em português do Brasil, em primeira pessoa, sobre: ${ideia}
+
+Regras:
+- Só o texto que eu vou falar. Sem títulos, sem marcações de cena, sem emojis, sem hashtags.
+- Frases curtas, de no máximo 12 palavras, uma ideia por frase.
+- Linguagem falada e natural, como numa conversa.
+- Comece com um gancho forte nos primeiros 3 segundos.
+- Termine com uma chamada para ação clara.`;
+  try { await navigator.clipboard.writeText(p); $("#copiado").textContent = "Pedido copiado. Cole no Claude e traga o roteiro para cá."; }
+  catch { $("#ideia").value = p; $("#copiado").textContent = "Não deu para copiar sozinho: o pedido ficou no campo acima, copie de lá."; }
+};
+
+/* ---------- ponto + gravação ---------- */
+let frases = [], idx = 0, rodando = false, pausado = false, sessao = 0, comCamera = false;
+let stream = null, rec = null, pedacos = [], inicioRec = 0, avancoManual = null, mimeRec = "";
+
+async function abrirPonto(camera){
+  comCamera = camera; frases = dividir(atual.texto); idx = 0; rodando = false; pausado = false;
+  $("#contador").textContent = `0/${frases.length}`; $("#barra").style.width = "0";
+  $("#estado").textContent = "Coloque o fone"; $("#estado").className = "";
+  $("#conta").classList.add("hidden"); $("#frase").style.fontSize = ""; $("#frase").style.textAlign = ""; mostrarFrase();
+  $("#ctrlsIni").classList.remove("hidden"); $("#ctrlsRun").classList.add("hidden");
+  $("#pillRec").textContent = camera ? "Câmera pronta" : "Ensaio"; $("#pillRec").className = "pill";
+  $("#trocaCam").classList.toggle("hidden", !camera); $("#lensTip").classList.toggle("hidden", !camera);
+  mostrar("ponto"); buffers = null; brutos = null;
+  if (camera) await ligarCamera();
+  if (usaEl()){
+    $("#comecar").disabled = true; brutos = [];
+    try {
+      for (let i = 0; i < frases.length; i++){ $("#estado").textContent = `Preparando a voz ${i+1}/${frases.length}`; brutos.push(await gerarAudio(frases[i])); }
+      $("#estado").textContent = "Coloque o fone";
+    } catch(e) { brutos = null; $("#estado").textContent = "Voz da ElevenLabs falhou"; $("#pillRec").textContent = e.message; }
+    if (!camera || stream) $("#comecar").disabled = false;
+  } else if (camera && IOS) {
+    // Sem arquivo de áudio, a voz do iPhone derruba a câmera e o vídeo sai vazio: não deixa começar.
+    $("#comecar").disabled = true;
+    $("#estado").textContent = "Falta a voz: em Ajustes, cole a chave da ElevenLabs e escolha uma voz";
+    $("#pillRec").textContent = "Sem ElevenLabs o iPhone grava vazio";
+  }
+}
+
+// Modos de gravação testados pelo diagnóstico. cfg.rec guarda o que funcionou neste aparelho.
+const MODOS = {
+  simples:     {nome:"Simples, em pedaços de 1s", hd:false, audio:true,  fatia:1000, mime:false},
+  simplesInteiro:{nome:"Simples, arquivo inteiro", hd:false, audio:true, fatia:0,    mime:false},
+  hd:          {nome:"Alta resolução, em pedaços", hd:true,  audio:true,  fatia:1000, mime:true},
+  soVideo:     {nome:"Só imagem, sem som",        hd:false, audio:false, fatia:1000, mime:false},
+};
+const modoAtual = () => MODOS[cfg.rec] || MODOS.simples;
+function restricoes(m){
+  return {
+    video: m.hd ? {facingMode: cfg.camera, width:{ideal:1080}, height:{ideal:1920}, frameRate:{ideal:30}} : {facingMode: cfg.camera},
+    audio: m.audio ? (m.hd ? {echoCancellation:true, noiseSuppression:true, autoGainControl:true} : true) : false
+  };
+}
+async function ligarCamera(){
+  pararStream();
+  // Sessão de áudio: só muda se o usuário escolher nos ajustes (o padrão do iPhone tocou a voz no 1º teste)
+  try { if (navigator.audioSession) navigator.audioSession.type = cfg.sessao || "auto"; } catch(e){}
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(restricoes(modoAtual()));
+    const v = $("#cam"); v.muted = true; v.setAttribute("playsinline", ""); v.srcObject = stream;
+    v.classList.toggle("mirror", cfg.camera === "user");
+    v.onpause = () => { if (stream) v.play().catch(() => {}); };
+    await v.play().catch(() => {});
+  } catch (e) {
+    $("#estado").textContent = "Sem acesso à câmera";
+    $("#pillRec").textContent = "Permita câmera e microfone nos ajustes do navegador";
+    $("#comecar").disabled = true; return;
+  }
+  $("#comecar").disabled = false;
+}
+function pararStream(){ if (stream){ stream.getTracks().forEach(t => t.stop()); stream = null; } $("#cam").srcObject = null; }
+
+$("#trocaCam").onclick = async () => { cfg.camera = cfg.camera === "user" ? "environment" : "user"; salvarCfg(); await ligarCamera(); };
+$("#sairIni").onclick = () => { pararStream(); mostrar("editor"); };
+$("#gravar").onclick = () => abrirPonto(true);
+$("#ensaiar").onclick = () => abrirPonto(false);
+
+$("#testeCam").onclick = async () => {
+  // grava 3 segundos em cada modo, sem voz, e fica com o primeiro que gerar vídeo de verdade
+  $("#ctrlsIni").classList.add("hidden");
+  const linhas = [`${navigator.userAgent.match(/OS [\d_]+/)?.[0] || ""} · MediaRecorder ${window.MediaRecorder ? "sim" : "não"}`];
+  const tela = msg => { $("#estado").textContent = msg; $("#estado").className = ""; };
+  let vencedor = null;
+  const ac = new (window.AudioContext || window.webkitAudioContext)(); await ac.resume().catch(() => {});
+  const bipar = () => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = 660; g.gain.value = 0.15;
+    o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + 0.25); };
+  const testes = [...Object.entries(MODOS).map(([k, m]) => [k, m, null]),
+                  ["simples", {...MODOS.simples, nome:"Com bip tocando (áudio comum)"}, "bip"],
+                  ["simples", {...MODOS.simples, nome:"Com a voz do iPhone falando"}, "voz"]];
+  for (const [chave, m, som] of testes){
+    tela(`Testando: ${m.nome}`);
+    pararStream();
+    let st, bytes = 0, tipo = "", erro = "", eventos = 0, imagem = "";
+    try {
+      st = await navigator.mediaDevices.getUserMedia(restricoes(m));
+      stream = st; const v = $("#cam"); v.srcObject = st; await v.play().catch(() => {});
+      await espera(700);
+      const r = new MediaRecorder(st, m.mime && MediaRecorder.isTypeSupported("video/mp4") ? {mimeType:"video/mp4"} : undefined);
+      const partes = [];
+      r.ondataavailable = e => { eventos++; if (e.data && e.data.size) partes.push(e.data); };
+      r.onerror = e => { erro = e.error ? e.error.name : "erro"; };
+      const parou = new Promise(ok => r.onstop = ok);
+      let quadros = 0, contando = true;
+      const v2 = $("#cam");
+      if (v2.requestVideoFrameCallback){ const conta = () => { if (!contando) return; quadros++; v2.requestVideoFrameCallback(conta); }; v2.requestVideoFrameCallback(conta); }
+      if (m.fatia) r.start(m.fatia); else r.start();
+      if (som === "bip"){ for (let i = 0; i < 3; i++){ bipar(); await espera(1000); } }
+      else if (som === "voz"){ speechSynthesis.cancel(); falar("Teste de voz durante a gravação, um, dois, três."); await espera(3000); }
+      else await espera(3000);
+      contando = false; speechSynthesis.cancel();
+      r.stop(); await Promise.race([parou, espera(4000)]);
+      imagem = v2.requestVideoFrameCallback ? ` · imagem ${quadros} quadros` : "";
+      const b = new Blob(partes); bytes = b.size; tipo = partes[0]?.type || r.mimeType;
+    } catch(e) { erro = e.name + ": " + e.message; }
+    linhas.push(`${bytes > 1000 ? "✅" : "❌"} ${m.nome}: ${(bytes/1024).toFixed(0)} KB · ${eventos} eventos · ${tipo || "-"}${imagem}${erro ? " · " + erro : ""}`);
+    if (bytes > 1000 && !vencedor && m.audio && !som) vencedor = chave;
+  }
+  pararStream();
+  if (vencedor){ cfg.rec = vencedor; salvarCfg(); linhas.push(`→ Vou usar: ${MODOS[vencedor].nome}`); }
+  else linhas.push("→ Nenhum modo com som funcionou. Mande este print para o Claude.");
+  tela(vencedor ? "Diagnóstico pronto ✓" : "Nenhum modo funcionou");
+  $("#frase").classList.remove("hidden"); $("#frase").style.fontSize = "14px"; $("#frase").style.textAlign = "left";
+  $("#frase").innerText = linhas.join("\n");
+  $("#ctrlsIni").classList.remove("hidden");
+  await ligarCamera();
+};
+$("#comecar").onclick = async () => {
+  $("#ctrlsIni").classList.add("hidden");
+  if (brutos){
+    const c = ctxAudio(); await c.resume().catch(() => {});
+    try { buffers = await Promise.all(brutos.map(b => c.decodeAudioData(b.slice(0)))); }
+    catch(e) { buffers = null; logd("falha ao abrir áudio: " + e.message); }
+  }
+  if (!buffers){ // destrava a voz do aparelho (precisa de um toque); no iPhone ela derruba a câmera
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u);
+  }
+  const conta = $("#conta"); conta.classList.remove("hidden"); $("#estado").textContent = "";
+  for (const n of [3,2,1]){ conta.textContent = n; await espera(800); }
+  conta.classList.add("hidden");
+  if (comCamera) iniciarGravacao();
+  $("#ctrlsRun").classList.remove("hidden"); manterPreview();
+  rodando = true; correr(++sessao);
+};
+
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let diag = [];
+const logd = m => { diag.push(`${((Date.now() - (inicioRec || Date.now()))/1000).toFixed(1)}s ${m}`); console.log("[ponto]", m); };
+function iniciarGravacao(){
+  diag = []; inicioRec = 0;
+  const m = modoAtual();
+  const tipos = ["video/mp4;codecs=avc1,mp4a.40.2","video/mp4","video/webm;codecs=vp9,opus","video/webm"];
+  mimeRec = m.mime ? (tipos.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "") : "";
+  logd("modo de gravação: " + m.nome);
+  pedacos = [];
+  const tracks = stream.getTracks();
+  logd(`sessão de áudio ${navigator.audioSession ? navigator.audioSession.type + "/" + navigator.audioSession.state : "não suportada"}`);
+  logd(`início · ${IOS ? "iOS" : "outro"} · formato ${mimeRec || "padrão"} · trilhas ${tracks.map(t => t.kind + ":" + t.readyState + (t.muted ? "(mudo)" : "")).join(", ")}`);
+  tracks.forEach(t => { t.onended = () => logd(`trilha ${t.kind} encerrou`); t.onmute = () => logd(`trilha ${t.kind} ficou muda`); t.onunmute = () => logd(`trilha ${t.kind} voltou`); });
+  try {
+    rec = new MediaRecorder(stream, mimeRec ? {mimeType: mimeRec} : undefined);
+  } catch(e) { logd("erro ao criar gravador: " + e.message); rec = new MediaRecorder(stream); }
+  rec.ondataavailable = e => { if (e.data && e.data.size) pedacos.push(e.data); logd(`dados ${e.data ? e.data.size : 0} bytes`); };
+  rec.onerror = e => logd("erro do gravador: " + (e.error ? e.error.name + " " + e.error.message : "?"));
+  rec.onstart = () => logd("gravador começou"); rec.onpause = () => logd("gravador pausou"); rec.onresume = () => logd("gravador retomou");
+  inicioRec = Date.now();
+  if (m.fatia) rec.start(m.fatia); else rec.start();
+  $("#pillRec").textContent = "Gravando"; $("#pillRec").className = "pill rec";
+}
+
+function manterPreview(){ const v = $("#cam"); if (stream && v.paused) v.play().catch(() => {}); }
+const espera = ms => new Promise(r => setTimeout(r, ms));
+
+async function correr(id){
+  if (cfg.fluxo === "continuo") return correrContinuo(id);
+  while (rodando && id === sessao && idx < frases.length){
+    const f = frases[idx];
+    $("#contador").textContent = `${idx+1}/${frases.length}`;
+    mostrarFrase();
+    $("#estado").textContent = "Ouça"; $("#estado").className = "ouca"; $("#barra").style.width = "0";
+    const t0 = Date.now(); await falarFrase(idx); manterPreview();
+    if (stream) logd(`após frase ${idx+1}: ${stream.getTracks().map(t => t.kind + (t.muted ? "(mudo)" : "(ok)")).join(", ")}`);
+    if (id !== sessao) return;
+    const falou = (Date.now() - t0) / 1000;
+    $("#estado").textContent = "Fale"; $("#estado").className = "fale";
+    if (cfg.modo === "toque"){
+      $("#barra").style.width = "100%";
+      await new Promise(r => { avancoManual = r; }); avancoManual = null;
+      if (id !== sessao) return;
+    } else {
+      const janela = Math.max(1.2, falou * 1.15 * cfg.pausa) + 0.4;
+      const ok = await contarJanela(janela, id); if (!ok) return;
+    }
+    idx++;
+  }
+  if (rodando && id === sessao) { await espera(600); terminar(); }
+}
+
+// Modo contínuo: a voz lê o roteiro inteiro sem parar; você fala junto, com um atraso.
+// O texto na tela acompanha você (início da frase na voz + atraso), e a barra mostra o roteiro todo.
+async function correrContinuo(id){
+  const atraso = cfg.atraso, gap = cfg.intervalo, primeiro = idx;
+  mostrarFrase(); $("#contador").textContent = `${idx+1}/${frases.length}`;
+  $("#estado").textContent = "Ouça e comece"; $("#estado").className = "ouca"; $("#barra").style.width = "0";
+  if (buffers){
+    const c = ctxAudio(); await c.resume().catch(() => {});
+    pararVoz();
+    const inicio = []; const t0 = c.currentTime + 0.15; let t = t0;
+    for (let i = primeiro; i < frases.length; i++){
+      const s = c.createBufferSource(); s.buffer = buffers[i]; s.connect(c.destination); s.start(t);
+      fontesCont.push(s); inicio[i] = t; t += buffers[i].duration + gap;
+    }
+    const fimVoz = t - gap, fimTudo = fimVoz + atraso + 0.8;
+    logd(`contínuo da frase ${primeiro+1} · ${(fimVoz - t0).toFixed(1)}s de voz · atraso ${atraso}s`);
+    const ok = await new Promise(res => {
+      const passo = () => {
+        if (id !== sessao) return res(false);
+        const agora = c.currentTime;
+        let falando = primeiro; while (falando + 1 < frases.length && inicio[falando + 1] + atraso <= agora) falando++;
+        if (falando !== idx){ idx = falando; mostrarFrase(); $("#contador").textContent = `${idx+1}/${frases.length}`; manterPreview(); }
+        if (agora >= inicio[primeiro] + atraso && $("#estado").className !== "fale"){ $("#estado").textContent = "Fale junto"; $("#estado").className = "fale"; }
+        $("#barra").style.width = Math.min(100, (agora - t0) / (fimTudo - t0) * 100) + "%";
+        if (agora >= fimTudo) return res(true);
+        requestAnimationFrame(passo);
+      };
+      requestAnimationFrame(passo);
+    });
+    if (!ok) return;
+  } else {
+    // sem arquivos de áudio (voz do aparelho): encadeia as frases sem esperar você
+    $("#estado").textContent = "Fale junto"; $("#estado").className = "fale";
+    for (; idx < frases.length; idx++){
+      if (id !== sessao) return;
+      mostrarFrase(); $("#contador").textContent = `${idx+1}/${frases.length}`;
+      $("#barra").style.width = (idx / frases.length * 100) + "%";
+      await falar(frases[idx]); manterPreview();
+      if (id !== sessao) return;
+      if (gap) await espera(gap * 1000);
+    }
+    idx = frases.length - 1; await espera(atraso * 1000 + 800);
+  }
+  if (rodando && id === sessao) terminar();
+}
+
+function mostrarFrase(){
+  const el = $("#frase"), f = frases[idx];
+  el.textContent = f || "";
+  if (frases[idx+1]){ const p = document.createElement("span"); p.className = "prox"; p.textContent = frases[idx+1]; el.appendChild(p); }
+  el.classList.toggle("hidden", !cfg.mostrar || !f);
+  $("#ponto").classList.toggle("comtexto", cfg.mostrar);
+  $("#txtIni").textContent = cfg.mostrar ? "Texto: sim" : "Texto: não";
+  $("#txtRun").textContent = cfg.mostrar ? "Esconder texto" : "Mostrar texto";
+}
+const alternarTexto = () => { cfg.mostrar = !cfg.mostrar; salvarCfg(); mostrarFrase(); };
+$("#txtIni").onclick = alternarTexto; $("#txtRun").onclick = alternarTexto;
+
+function contarJanela(seg, id){
+  return new Promise(res => {
+    const t0 = performance.now();
+    const passo = () => {
+      if (id !== sessao) return res(false);
+      const p = (performance.now() - t0) / (seg * 1000);
+      $("#barra").style.width = Math.min(100, p * 100) + "%";
+      if (p >= 1) return res(true);
+      requestAnimationFrame(passo);
+    };
+    requestAnimationFrame(passo);
+  });
+}
+
+function irPara(novo){
+  pararVoz(); idx = Math.max(0, Math.min(frases.length - 1, novo));
+  if (avancoManual) { const r = avancoManual; avancoManual = null; }
+  pausado = false; $("#pausar").textContent = "Pausar"; rodando = true; correr(++sessao);
+}
+$("#anterior").onclick = () => irPara(idx - 1);
+$("#repetir").onclick = () => irPara(idx);
+$("#proxima").onclick = () => { if (avancoManual) { avancoManual(); } else if (idx < frases.length - 1) irPara(idx + 1); else { sessao++; terminar(); } };
+$("#tapzone").onclick = () => { if (avancoManual) avancoManual(); };
+$("#pausar").onclick = () => {
+  if (!pausado){
+    pausado = true; sessao++; pararVoz(); rodando = false;
+    if (rec && rec.state === "recording") rec.pause();
+    $("#pausar").textContent = "Continuar"; $("#estado").textContent = "Pausado"; $("#estado").className = "";
+    $("#pillRec").className = "pill";
+  } else {
+    if (rec && rec.state === "paused") { rec.resume(); $("#pillRec").className = "pill rec"; }
+    irPara(idx);
+  }
+};
+$("#parar").onclick = () => { sessao++; terminar(); };
+document.addEventListener("keydown", e => {
+  if ($("#ponto").classList.contains("hidden")) return;
+  if (e.code === "Space" || e.code === "ArrowRight"){ e.preventDefault(); $("#proxima").click(); }
+  if (e.code === "ArrowLeft") $("#anterior").click();
+});
+
+function terminar(){
+  rodando = false; pararVoz();
+  if (!comCamera || !rec){ pararStream(); $("#estado").textContent = "Fim do ensaio"; $("#estado").className = "";
+    $("#ctrlsRun").classList.add("hidden"); setTimeout(() => mostrar("editor"), 1200); return; }
+  const r = rec; rec = null;
+  r.onstop = async () => {
+    const tipo = (pedacos[0]?.type || r.mimeType || mimeRec || "video/mp4").split(";")[0] || "video/mp4";
+    const blob = new Blob(pedacos, {type: tipo});
+    logd(`fim · ${pedacos.length} pedaços · ${blob.size} bytes · trilhas ${stream ? stream.getTracks().map(t => t.kind + ":" + t.readyState + (t.muted ? "(mudo)" : "")).join(", ") : "-"}`);
+    pararStream();
+    const t = {id: String(Date.now()), roteiroId: atual.id, titulo: atual.titulo || "video", data: Date.now(),
+               dur: (Date.now() - inicioRec) / 1000, tipo, blob, diag: diag.slice()};
+    try { await putTomada(t); } catch(e){ console.warn("não guardou", e); }
+    verResultado(t);
+  };
+  logd("parando · estado " + r.state);
+  if (r.state === "recording" || r.state === "paused") r.stop(); else r.onstop();
+}
+
+/* ---------- resultado ---------- */
+let tomadaAtual = null, urlAtual = null;
+function verResultado(t){
+  tomadaAtual = t; if (urlAtual) URL.revokeObjectURL(urlAtual);
+  urlAtual = URL.createObjectURL(t.blob); $("#playback").src = urlAtual + "#t=0.1";
+  $("#resInfo").textContent = `${fmtTempo(t.dur)} · ${(t.blob.size/1048576).toFixed(1)} MB · ${t.tipo}`;
+  const vazio = t.blob.size < 1000;
+  $("#salvarVideo").disabled = vazio;
+  $("#diag").parentElement.open = vazio;
+  if (vazio) $("#resInfo").textContent = "A gravação veio vazia. Tire um print desta tela e mande para o Claude.";
+  $("#diag").textContent = (t.diag || []).join("\n");
+  mostrar("resultado");
+}
+function nomeArquivo(t){
+  const base = (t.titulo || "video").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w]+/g,"-").replace(/^-|-$/g,"").toLowerCase() || "video";
+  return `${base}-${carimbo(new Date(t.data))}.${t.tipo.includes("webm") ? "webm" : "mp4"}`;
+}
+const carimbo = d => { const z = n => String(n).padStart(2,"0"); return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}_${z(d.getHours())}h${z(d.getMinutes())}`; };
+async function compartilhar(t){
+  const file = new File([t.blob], nomeArquivo(t), {type: t.tipo});
+  let motivo = "este navegador não abre o menu de compartilhar";
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    try { await navigator.share({files:[file]}); return; }
+    catch(e){ if (e.name === "AbortError") return; motivo = e.name + ": " + e.message; }
+  }
+  $("#resInfo").textContent = `Baixei para Arquivos (${motivo}). Abra o arquivo, toque em Compartilhar e escolha "Salvar Vídeo".`;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+$("#salvarVideo").onclick = () => compartilhar(tomadaAtual);
+$("#denovo").onclick = () => abrirPonto(true);
+$("#resVoltar").onclick = () => { $("#playback").pause(); renderTomadas(); mostrar("editor"); };
+
+/* ---------- início ---------- */
+renderLista();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
